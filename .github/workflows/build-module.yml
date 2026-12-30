@@ -14,6 +14,8 @@ on:
         type: string
         default: "v2.0.1"
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
@@ -52,6 +54,14 @@ jobs:
           path: ~/hideport-deps
           key: hideport-deps-r25c-${{ runner.os }}-${{ hashFiles('build_deps_android.sh') }}
 
+      - name: Fetch target device kernel BTF
+        run: |
+          curl -fL --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/vmlinux.btf.gz" "https://envs.sh/BjkqhufG.gz"
+          gzip -dc "$RUNNER_TEMP/vmlinux.btf.gz" > btf/vmlinux.btf
+          echo "1fa77d4cb1c750cf5eb169bd97854b64bcee0fb2bd31fd0a8b76e3ac6ff9d319  btf/vmlinux.btf" | sha256sum -c -
+          xxd -p -l 4 btf/vmlinux.btf
+          ls -l btf/vmlinux.btf
+
       - name: Build module from BTF
         run: |
           bash tools/build_from_btf.sh
@@ -69,15 +79,12 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release
-        if: ${{ startsWith(github.ref, 'refs/tags/') || inputs.create_release }}
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          tag_name: v2.0.3-liuqin
           target_commitish: ${{ github.sha }}
-          name: Scene Port Hider by eBPF ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          name: Scene Port Hider by eBPF v2.0.3-liuqin
           body: |
-            KernelSU module built by GitHub Actions.
-
-            This package is tied to the target kernel BTF committed in this repository.
-            For other devices or kernels, fork the repository and rebuild with that device's BTF.
+            KernelSU module built by GitHub Actions for kernel 6.6.144-android15-8-g6c93f14f14f5-abogki261129001-4k (Xiaomi Pad 6 Pro / liuqin, sothx Project Treble port).
           files: hideSceneport_module.zip
